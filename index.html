@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Savvura-Bergelut - Chibi Kawaii Fighting!</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js untuk efek suara imut "nya nya" dan efek bertarung -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Fredoka & Nunito untuk nuansa imut dan bulat -->
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #ffe4e6 0%, #fae8ff 50%, #e0f2fe 100%);
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Animasi mengambang imut */
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(1deg); }
+    }
+
+    .animate-float {
+      animation: floaty 3s ease-in-out infinite;
+    }
+
+    /* Gaya Tombol Arcade Kawaii */
+    .btn-kawaii {
+      transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15);
+    }
+    .btn-kawaii:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    /* Kartu Pemilihan Karakter */
+    .char-card {
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .char-card:hover {
+      transform: translateY(-4px) scale(1.02);
+    }
+    .char-card.selected-p1 {
+      border-color: #ec4899;
+      background-color: #fdf2f8;
+      box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.25), 0 10px 20px -5px rgba(236, 72, 153, 0.3);
+    }
+    .char-card.selected-cpu {
+      border-color: #3b82f6;
+      background-color: #eff6ff;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25), 0 10px 20px -5px rgba(59, 130, 246, 0.3);
+    }
+
+    /* Canvas responsif */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 1.25rem;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #fce7f3;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #f472b6;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen p-2 sm:p-4 text-slate-700">
+
+  <!-- HEADER GAME -->
+  <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 bg-white/80 backdrop-blur-md px-4 py-2.5 rounded-3xl shadow-sm border-2 border-pink-200 mb-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-400 to-purple-400 flex items-center justify-center text-white text-xl shadow-inner animate-float">
+        🐾
+      </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-sky-500 bg-clip-text text-transparent leading-none">
+          Savvura-Bergelut
+        </h1>
+        <p class="text-[11px] sm:text-xs font-bold text-pink-400 tracking-wide">Chibi Glasses Brawl ✨</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Tombol Tes Suara Nya Nya -->
+      <button id="btnTestNya" class="btn-kawaii bg-amber-300 hover:bg-amber-400 text-amber-950 font-bold text-xs sm:text-sm px-3 py-2 rounded-2xl border-2 border-amber-400 flex items-center gap-1.5 cursor-pointer">
+        <span>🐱</span> <span>Nya~ Nya!</span>
+      </button>
+
+      <!-- Tombol Mute/Unmute -->
+      <button id="btnMute" class="btn-kawaii bg-pink-100 hover:bg-pink-200 text-pink-700 font-bold text-xs sm:text-sm px-3 py-2 rounded-2xl border-2 border-pink-300 cursor-pointer" title="Suara On/Off">
+        🔊
+      </button>
+
+      <!-- Tombol Kembali ke Menu (Muncul saat bertarung) -->
+      <button id="btnBackMenu" class="hidden btn-kawaii bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold text-xs sm:text-sm px-3 py-2 rounded-2xl border-2 border-purple-300 cursor-pointer">
+        🏠 Ganti Karakter
+      </button>
+    </div>
+  </header>
+
+  <!-- LAYAR 1: PEMILIHAN KARAKTER & BOT -->
+  <main id="selectScreen" class="w-full max-w-5xl flex-1 flex flex-col justify-center items-center my-auto py-2">
+    <div class="w-full bg-white/85 backdrop-blur-md rounded-3xl p-4 sm:p-6 shadow-xl border-4 border-white">
+      <div class="text-center mb-4">
+        <span class="inline-block bg-pink-100 text-pink-600 text-xs font-extrabold px-3 py-1 rounded-full mb-1 border border-pink-200">
+          👓 SEMUA KARAKTER BERKACAMATA KOTAK PUTIH!
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">Pilih Jagoan & Lawan Bot-mu!</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Klik tombol <span class="text-pink-600 font-bold">Pilih P1</span> untuk dirimu dan <span class="text-blue-600 font-bold">Pilih Bot</span> untuk lawanmu.</p>
+      </div>
+
+      <!-- Grid 3 Karakter: Sapura, Sapuri, Sapuro -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5" id="characterCardsContainer">
+        <!-- Kartu akan di-render lewat JS beserta preview SVG anime chibi -->
+      </div>
+
+      <!-- Bar Status Pilihan & Tingkat Kesulitan Bot -->
+      <div class="bg-gradient-to-r from-pink-50 via-purple-50 to-blue-50 rounded-2xl p-3.5 border-2 border-pink-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
+          <div class="text-center bg-white px-3 py-1.5 rounded-xl border-2 border-pink-300 shadow-sm">
+            <div class="text-[10px] font-extrabold text-pink-500 uppercase">Kamu (P1)</div>
+            <div id="selectedP1Label" class="font-display font-bold text-base text-slate-800">Sapura</div>
+          </div>
+          <span class="font-display font-black text-xl text-purple-400">VS</span>
+          <div class="text-center bg-white px-3 py-1.5 rounded-xl border-2 border-blue-300 shadow-sm">
+            <div class="text-[10px] font-extrabold text-blue-500 uppercase">Lawan (BOT)</div>
+            <div id="selectedCpuLabel" class="font-display font-bold text-base text-slate-800">Sapuri</div>
+          </div>
+        </div>
+
+        <!-- Pilihan Level Bot -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-600">AI Bot:</span>
+          <select id="botDifficulty" class="bg-white border-2 border-purple-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-purple-400 cursor-pointer">
+            <option value="easy">Santai (Lucu) 🌸</option>
+            <option value="normal" selected>Lincah (Seru) ⚡</option>
+            <option value="hard">Ganas (Pro) 🔥</option>
+          </select>
+        </div>
+
+        <!-- Tombol Mulai Pertarungan -->
+        <button id="btnStartGame" class="btn-kawaii w-full sm:w-auto bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white font-display font-bold text-lg px-7 py-3 rounded-2xl border-2 border-pink-300 flex items-center justify-center gap-2 cursor-pointer shadow-lg">
+          <span>⚔️ MULAI BERGELUT!</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- LAYAR 2: ARENA PERTARUNGAN -->
+  <section id="battleScreen" class="hidden w-full max-w-5xl flex-1 flex flex-col justify-between gap-2">
+    <!-- HUD BAR ATAS (HP & SPESIAL BAR) -->
+    <div class="bg-white/90 backdrop-blur-md rounded-2xl p-2.5 sm:p-3 shadow-md border-2 border-pink-200">
+      <div class="grid grid-cols-11 items-center gap-2">
+        <!-- Player 1 HUD -->
+        <div class="col-span-5">
+          <div class="flex justify-between items-end mb-1">
+            <div class="flex items-center gap-1.5">
+              <span class="bg-pink-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md">P1</span>
+              <span id="hudP1Name" class="font-display font-bold text-sm sm:text-base text-slate-800">Sapura</span>
+            </div>
+            <span id="hudP1HpText" class="text-xs font-extrabold text-pink-600">100/100</span>
+          </div>
+          <!-- HP Bar P1 -->
+          <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden p-0.5 border border-slate-300">
+            <div id="hudP1HpBar" class="h-full bg-gradient-to-r from-pink-400 to-rose-500 rounded-full transition-all duration-150" style="width: 100%;"></div>
+          </div>
+          <!-- Special Bar P1 -->
+          <div class="flex items-center gap-1.5 mt-1">
+            <span class="text-[10px] font-extrabold text-amber-600">SP:</span>
+            <div class="flex-1 h-2.5 bg-amber-100 rounded-full overflow-hidden border border-amber-300">
+              <div id="hudP1SpBar" class="h-full bg-gradient-to-r from-amber-300 to-orange-400 rounded-full transition-all duration-150" style="width: 0%;"></div>
+            </div>
+            <span id="hudP1SpStatus" class="text-[10px] font-extrabold text-slate-400">0/5</span>
+          </div>
+        </div>
+
+        <!-- Timer & Status Tengah -->
+        <div class="col-span-1 flex flex-col items-center justify-center">
+          <div class="bg-purple-100 border-2 border-purple-300 rounded-xl px-2 py-1 text-center min-w-[44px]">
+            <div id="hudTimer" class="font-display font-bold text-base sm:text-xl text-purple-700 leading-none">99</div>
+          </div>
+        </div>
+
+        <!-- Bot HUD -->
+        <div class="col-span-5">
+          <div class="flex justify-between items-end mb-1">
+            <span id="hudCpuHpText" class="text-xs font-extrabold text-blue-600">100/100</span>
+            <div class="flex items-center gap-1.5">
+              <span id="hudCpuName" class="font-display font-bold text-sm sm:text-base text-slate-800">Sapuri</span>
+              <span class="bg-blue-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md">BOT</span>
+            </div>
+          </div>
+          <!-- HP Bar CPU -->
+          <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden p-0.5 border border-slate-300 flex justify-end">
+            <div id="hudCpuHpBar" class="h-full bg-gradient-to-l from-sky-400 to-blue-500 rounded-full transition-all duration-150" style="width: 100%;"></div>
+          </div>
+          <!-- Special Bar CPU -->
+          <div class="flex items-center gap-1.5 mt-1">
+            <span id="hudCpuSpStatus" class="text-[10px] font-extrabold text-slate-400">0/5</span>
+            <div class="flex-1 h-2.5 bg-amber-100 rounded-full overflow-hidden border border-amber-300 flex justify-end">
+              <div id="hudCpuSpBar" class="h-full bg-gradient-to-l from-amber-300 to-orange-400 rounded-full transition-all duration-150" style="width: 0%;"></div>
+            </div>
+            <span class="text-[10px] font-extrabold text-amber-600">:SP</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTAINER CANVAS ARENA -->
+    <div id="canvasContainer" class="relative w-full h-[320px] sm:h-[400px] md:h-[430px] bg-white rounded-3xl shadow-xl border-4 border-white overflow-hidden">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- OVERLAY HASIL PERTARUNGAN (MENANG / KALAH) -->
+      <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center border-4 border-pink-300 shadow-2xl animate-float">
+          <div id="winnerEmoji" class="text-5xl mb-2">👑</div>
+          <h3 id="winnerTitle" class="font-display font-bold text-2xl sm:text-3xl text-pink-600 mb-1">SAPURA MENANG!</h3>
+          <p id="winnerSubtitle" class="text-sm text-slate-600 font-semibold mb-5">Nya~ nya! Bergelut yang sangat menggemaskan!</p>
+          <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+            <button id="btnRematch" class="btn-kawaii bg-gradient-to-r from-pink-500 to-rose-500 text-white font-display font-bold px-5 py-2.5 rounded-2xl border-2 border-pink-300 cursor-pointer">
+              🔄 Tanding Ulang
+            </button>
+            <button id="btnChangeCharOverlay" class="btn-kawaii bg-purple-100 text-purple-700 font-display font-bold px-5 py-2.5 rounded-2xl border-2 border-purple-300 cursor-pointer">
+              🎀 Pilih Karakter
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL KONTROL BAWAH (TOMBOL SENTUH + PANDUAN KEYBOARD) -->
+    <div class="bg-white/90 backdrop-blur-md rounded-3xl p-3 shadow-md border-2 border-pink-200">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Tombol Gerak: Kiri, Kanan, Lompat -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="ctrlLeft" class="btn-kawaii w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 active:bg-sky-300 border-2 border-sky-300 text-sky-700 flex flex-col items-center justify-center font-bold cursor-pointer">
+            <span class="text-xl sm:text-2xl leading-none">⬅️</span>
+            <span class="text-[10px] mt-0.5">Kiri (A)</span>
+          </button>
+          <button id="ctrlRight" class="btn-kawaii w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 active:bg-sky-300 border-2 border-sky-300 text-sky-700 flex flex-col items-center justify-center font-bold cursor-pointer">
+            <span class="text-xl sm:text-2xl leading-none">➡️</span>
+            <span class="text-[10px] mt-0.5">Kanan (D)</span>
+          </button>
+          <button id="ctrlJump" class="btn-kawaii w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-100 active:bg-emerald-300 border-2 border-emerald-300 text-emerald-700 flex flex-col items-center justify-center font-bold cursor-pointer">
+            <span class="text-xl sm:text-2xl leading-none">⬆️</span>
+            <span class="text-[10px] mt-0.5">Lompat (W)</span>
+          </button>
+        </div>
+
+        <!-- Info Singkat Jurus Spesial Karakter P1 -->
+        <div class="hidden lg:flex flex-col items-center text-center max-w-xs px-2">
+          <span class="text-[11px] font-extrabold text-purple-500 uppercase">Jurus Spesial Kamu</span>
+          <span id="p1SpecialHint" class="text-xs font-bold text-slate-600">Gelombang Suara Teriak (3x Damage)</span>
+        </div>
+
+        <!-- Tombol Aksi: Serang & Spesial -->
+        <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+          <button id="ctrlAttack" class="btn-kawaii px-4 sm:px-5 h-14 sm:h-16 rounded-2xl bg-rose-400 hover:bg-rose-500 border-2 border-rose-500 text-white flex flex-col items-center justify-center font-bold cursor-pointer">
+            <span class="text-xl sm:text-2xl leading-none">🐾</span>
+            <span class="text-[11px] mt-0.5">Serang (J)</span>
+          </button>
+          <button id="ctrlSpecial" class="btn-kawaii px-4 sm:px-5 h-14 sm:h-16 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 border-2 border-amber-500 text-amber-950 flex flex-col items-center justify-center font-extrabold cursor-pointer">
+            <span class="text-xl sm:text-2xl leading-none">✨</span>
+            <span class="text-[11px] mt-0.5">Spesial (K)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * =========================================================================
+     * SAVVURA-BERGELUT - CHIBI KAWAII FIGHTING GAME
+     * =========================================================================
+     * Fitur Utama:
+     * 1. Kontrol Simpel: Kiri, Kanan, Lompat, Serang, dan Serangan Spesial.
+     * 2. 3 Karakter Gadis Chibi Lucu Berkacamata Kotak Putih:
+     *    - Sapura: Pajama putih & rok panjang bermotif. Spesial: Gelombang suara teriak (3x damage).
+     *    - Sapuri: Pajama & rok pendek hitam sleeveless bermotif. Spesial: Jadi raksasa 7 detik (2x damage tiap serangan).
+     *    - Sapuro: T-shirt sport pendek putih strip biru & celana pendek. Spesial: Lempar bola basket memantul 10 detik (50% HP lawan jika kena).
+     * 3. Bot AI yang bisa dipilih karakternya + tingkat kesulitan.
+     * 4. Efek Suara Imut "Nya Nya" sintetis menggunakan Tone.js (tanpa URL eksternal).
+     */
+
+    // =========================================================================
+    // 1. SISTEM AUDIO IMUT "NYA NYA" (TONE.JS)
+    // =========================================================================
+    class KawaiiSoundEngine {
+      constructor() {
+        this.muted = false;
+        this.initialized = false;
+        this.synth = null;
+        this.fxSynth = null;
+      }
+
+      async init() {
+        if (this.initialized) return;
+        try {
+          await Tone.start();
+          // Synth lembut untuk suara "Nya~ Nya!" bernada tinggi imut
+          this.synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: {
+              attack: 0.03,
+              decay: 0.12,
+              sustain: 0.25,
+              release: 0.25
+            }
+          }).toDestination();
+          this.synth.volume.value = -6;
+
+          // Synth untuk efek pukulan, lompat, dan spesial
+          this.fxSynth = new Tone.Synth({
+            oscillator: { type: "sine" },
+            envelope: {
+              attack: 0.01,
+              decay: 0.1,
+              sustain: 0.1,
+              release: 0.15
+            }
+          }).toDestination();
+          this.fxSynth.volume.value = -8;
+
+          this.initialized = true;
+        } catch (e) {
+          console.warn("Audio init ditunda hingga interaksi user:", e);
+        }
+      }
+
+      // Efek suara imut "Nya~ Nya!" dengan pitch bend melengking lucu
+      async playNyaNya(variant = 0) {
+        if (this.muted) return;
+        await this.init();
+        if (!this.synth) return;
+
+        const now = Tone.now();
+        // Variasi nada tinggi chibi cat girl
+        const pitches = [
+          ["E5", "G5", "A5", "C6"],
+          ["F5", "A5", "G5", "D6"],
+          ["D5", "F#5", "A5", "B5"]
+        ];
+        const seq = pitches[variant % pitches.length];
+
+        // "Nya~" pertama
+        this.synth.triggerAttackRelease(seq[0], "16n", now);
+        this.synth.triggerAttackRelease(seq[1], "16n", now + 0.07);
+
+        // "Nya!" kedua sedikit lebih tinggi dan ceria
+        this.synth.triggerAttackRelease(seq[2], "16n", now + 0.20);
+        this.synth.triggerAttackRelease(seq[3], "8n", now + 0.27);
+      }
+
+      async playJump() {
+        if (this.muted) return;
+        await this.init();
+        if (!this.fxSynth) return;
+        const now = Tone.now();
+        this.fxSynth.triggerAttackRelease("C5", "32n", now);
+        this.fxSynth.triggerAttackRelease("G5", "16n", now + 0.04);
+      }
+
+      async playHit() {
+        if (this.muted) return;
+        await this.init();
+        if (!this.fxSynth) return;
+        const now = Tone.now();
+        this.fxSynth.triggerAttackRelease("A4", "32n", now);
+        this.fxSynth.triggerAttackRelease("E5", "32n", now + 0.03);
+      }
+
+      async playBounce() {
+        if (this.muted) return;
+        await this.init();
+        if (!this.fxSynth) return;
+        const now = Tone.now();
+        this.fxSynth.triggerAttackRelease("G4", "32n", now);
+        this.fxSynth.triggerAttackRelease("C5", "32n", now + 0.03);
+      }
+
+      async playSpecial(charId) {
+        if (this.muted) return;
+        await this.init();
+        await this.playNyaNya(charId === 'sapura' ? 0 : charId === 'sapuri' ? 1 : 2);
+        if (!this.synth) return;
+        const now = Tone.now() + 0.35;
+        this.synth.triggerAttackRelease(["C5", "E5", "G5", "B5"], "8n", now);
+      }
+    }
+
+    const sound = new KawaiiSoundEngine();
+
+    // =========================================================================
+    // 2. DATA 3 KARAKTER CHIBI BERKACAMATA KOTAK PUTIH
+    // =========================================================================
+    const CHARACTERS = {
+      sapura: {
+        id: "sapura",
+        name: "Sapura",
+        themeColor: "#ec4899",
+        badgeBg: "bg-pink-100 text-pink-700 border-pink-300",
+        specialName: "Teriakan Gelombang Suara",
+        specialDesc: "Berteriak & menembakkan gelombang suara dengan 3x lipat damage.",
+        baseAttack: 10,
+        speed: 4.6,
+        jumpForce: -13.5
+      },
+      sapuri: {
+        id: "sapuri",
+        name: "Sapuri",
+        themeColor: "#8b5cf6",
+        badgeBg: "bg-purple-100 text-purple-700 border-purple-300",
+        specialName: "Mode Raksasa (7 Detik)",
+        specialDesc: "Membesar 7 detik, tiap serangan menghasilkan 2x damage.",
+        baseAttack: 10,
+        speed: 4.9,
+        jumpForce: -14
+      },
+      sapuro: {
+        id: "sapuro",
+        name: "Sapuro",
+        themeColor: "#0284c7",
+        badgeBg: "bg-sky-100 text-sky-700 border-sky-300",
+        specialName: "Bola Basket Pantul (10 Detik)",
+        specialDesc: "Melempar bola basket memantul 10 detik, jika kena mengurangi 50% HP lawan.",
+        baseAttack: 10,
+        speed: 5.2,
+        jumpForce: -14.2
+      }
+    };
+
+    // =========================================================================
+    // 3. STATE PEMILIHAN KARAKTER & UI KARTU (ANIME CHIBI STYLE & SIMPEL)
+    // =========================================================================
+    let selectedP1 = "sapura";
+    let selectedCpu = "sapuri";
+
+    // Ilustrasi SVG gaya Anime Chibi lucu berkacamata kotak putih
+    function getCharacterCardSVG(charId) {
+      if (charId === "sapura") {
+        return `
+          <svg viewBox="0 0 140 145" class="w-32 h-32 mx-auto drop-shadow-md">
+            <defs>
+              <linearGradient id="hairSapura" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6b3e3b"/>
+                <stop offset="100%" stop-color="#3b1f1e"/>
+              </linearGradient>
+              <linearGradient id="eyeGradPink" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#be185d"/>
+                <stop offset="100%" stop-color="#f472b6"/>
+              </linearGradient>
+            </defs>
+            <!-- Rambut Panjang Anime Mengembang -->
+            <path d="M30 56 Q16 105 32 126 Q48 132 70 128 Q92 132 108 126 Q124 105 110 56 Z" fill="url(#hairSapura)"/>
+            <!-- Rok Panjang Bermotif -->
+            <path d="M46 95 L94 95 L104 134 Q70 138 36 134 Z" fill="#fff1f2" stroke="#f472b6" stroke-width="2"/>
+            <circle cx="56" cy="110" r="3" fill="#f472b6"/>
+            <circle cx="82" cy="116" r="3" fill="#fbbf24"/>
+            <circle cx="68" cy="124" r="2.5" fill="#38bdf8"/>
+            <circle cx="48" cy="125" r="2.5" fill="#f472b6"/>
+            <circle cx="88" cy="105" r="2.5" fill="#c084fc"/>
+            <!-- Pajama Putih Atasan -->
+            <path d="M48 76 Q70 74 92 76 L96 97 L44 97 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+            <path d="M58 76 L70 84 L82 76" fill="none" stroke="#f472b6" stroke-width="2" stroke-linecap="round"/>
+            <!-- Lengan Pajama Imut -->
+            <rect x="37" y="78" width="10" height="18" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+            <rect x="93" y="78" width="10" height="18" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+            <!-- Kepala Anime Chibi -->
+            <path d="M40 50 Q40 22 70 22 Q100 22 100 50 Q100 76 70 78 Q40 76 40 50 Z" fill="#ffe6d9"/>
+            <!-- Poni Rambut Anime Berlapis -->
+            <path d="M38 52 Q40 18 70 18 Q100 18 102 52 Q94 34 86 46 Q78 30 70 46 Q62 30 54 46 Q46 34 38 52 Z" fill="url(#hairSapura)"/>
+            <!-- Ahoge (Helai rambut imut di atas kepala) -->
+            <path d="M68 19 Q74 7 82 14 Q74 15 71 20" fill="none" stroke="#4a2c2a" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Jepit Pita Pink -->
+            <path d="M42 32 L50 36 L42 40 Z M58 32 L50 36 L58 40 Z" fill="#ec4899"/>
+            <circle cx="50" cy="36" r="2.5" fill="#fbcfe8"/>
+            <!-- Mata Anime Besar Berkilau -->
+            <ellipse cx="56" cy="54" rx="5.5" ry="7" fill="url(#eyeGradPink)"/>
+            <ellipse cx="84" cy="54" rx="5.5" ry="7" fill="url(#eyeGradPink)"/>
+            <circle cx="54" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="82" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="58" cy="57" r="1.1" fill="#ffffff"/>
+            <circle cx="86" cy="57" r="1.1" fill="#ffffff"/>
+            <!-- Alis & Pipi Merona -->
+            <path d="M51 44 Q56 42 61 44" fill="none" stroke="#4a2c2a" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M79 44 Q84 42 89 44" fill="none" stroke="#4a2c2a" stroke-width="1.6" stroke-linecap="round"/>
+            <ellipse cx="48" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <ellipse cx="92" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <!-- Mulut Kucing Imut "w" -->
+            <path d="M65 64 Q67.5 67 70 64 Q72.5 67 75 64" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- KACAMATA KOTAK BERWARNA PUTIH -->
+            <rect x="46" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <rect x="74" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <line x1="66" y1="53" x2="74" y2="53" stroke="#ffffff" stroke-width="3"/>
+          </svg>
+        `;
+      } else if (charId === "sapuri") {
+        return `
+          <svg viewBox="0 0 140 145" class="w-32 h-32 mx-auto drop-shadow-md">
+            <defs>
+              <linearGradient id="hairSapuri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#312e81"/>
+                <stop offset="100%" stop-color="#1e1b4b"/>
+              </linearGradient>
+              <linearGradient id="eyeGradPurple" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#5b21b6"/>
+                <stop offset="100%" stop-color="#c084fc"/>
+              </linearGradient>
+            </defs>
+            <!-- Twin-Tail Anime Pendek -->
+            <path d="M38 44 Q20 52 24 72 Q34 68 42 56 Z" fill="url(#hairSapuri)"/>
+            <path d="M102 44 Q120 52 116 72 Q106 68 98 56 Z" fill="url(#hairSapuri)"/>
+            <!-- Kaki Chibi -->
+            <rect x="55" y="108" width="9" height="24" rx="4.5" fill="#ffe6d9"/>
+            <rect x="76" y="108" width="9" height="24" rx="4.5" fill="#ffe6d9"/>
+            <!-- Pajama & Rok Pendek Hitam Sleeveless Bermotif -->
+            <path d="M49 76 L91 76 L99 112 Q70 116 41 112 Z" fill="#1e293b" stroke="#8b5cf6" stroke-width="2"/>
+            <!-- Lengan Sleeveless -->
+            <rect x="40" y="78" width="8" height="19" rx="4" fill="#ffe6d9"/>
+            <rect x="92" y="78" width="8" height="19" rx="4" fill="#ffe6d9"/>
+            <!-- Motif Bulan & Bintang -->
+            <circle cx="60" cy="92" r="3" fill="#fde047"/>
+            <circle cx="80" cy="100" r="3" fill="#c084fc"/>
+            <circle cx="56" cy="104" r="2.2" fill="#38bdf8"/>
+            <circle cx="78" cy="86" r="2.2" fill="#f472b6"/>
+            <!-- Kepala Anime Chibi -->
+            <path d="M40 50 Q40 22 70 22 Q100 22 100 50 Q100 76 70 78 Q40 76 40 50 Z" fill="#ffe6d9"/>
+            <!-- Poni Rambut Anime -->
+            <path d="M38 52 Q40 18 70 18 Q100 18 102 52 Q92 34 84 46 Q76 31 70 45 Q64 31 56 46 Q48 34 38 52 Z" fill="url(#hairSapuri)"/>
+            <!-- Ikat Rambut Bintang Ungu -->
+            <circle cx="39" cy="45" r="4.5" fill="#a855f7"/>
+            <circle cx="101" cy="45" r="4.5" fill="#a855f7"/>
+            <!-- Mata Anime Besar Berkilau -->
+            <ellipse cx="56" cy="54" rx="5.5" ry="7" fill="url(#eyeGradPurple)"/>
+            <ellipse cx="84" cy="54" rx="5.5" ry="7" fill="url(#eyeGradPurple)"/>
+            <circle cx="54" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="82" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="58" cy="57" r="1.1" fill="#ffffff"/>
+            <circle cx="86" cy="57" r="1.1" fill="#ffffff"/>
+            <!-- Alis & Pipi Merona -->
+            <path d="M51 44 Q56 43 61 45" fill="none" stroke="#1e1b4b" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M79 45 Q84 43 89 44" fill="none" stroke="#1e1b4b" stroke-width="1.6" stroke-linecap="round"/>
+            <ellipse cx="48" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <ellipse cx="92" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <!-- Senyum Imut -->
+            <path d="M66 64 Q70 68 74 64" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- KACAMATA KOTAK BERWARNA PUTIH -->
+            <rect x="46" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <rect x="74" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <line x1="66" y1="53" x2="74" y2="53" stroke="#ffffff" stroke-width="3"/>
+          </svg>
+        `;
+      } else {
+        return `
+          <svg viewBox="0 0 140 145" class="w-32 h-32 mx-auto drop-shadow-md">
+            <defs>
+              <linearGradient id="hairSapuro" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="eyeGradBlue" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0369a1"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <!-- Ponytail Anime Sporty -->
+            <path d="M92 30 Q120 26 114 54 Q102 46 94 38 Z" fill="url(#hairSapuro)"/>
+            <!-- Kaki Chibi -->
+            <rect x="55" y="108" width="9" height="24" rx="4.5" fill="#ffe6d9"/>
+            <rect x="76" y="108" width="9" height="24" rx="4.5" fill="#ffe6d9"/>
+            <!-- Celana Pendek Biru -->
+            <rect x="49" y="96" width="42" height="16" rx="5" fill="#0284c7"/>
+            <!-- T-Shirt Sport Pendek Putih Strip Biru -->
+            <rect x="48" y="76" width="44" height="22" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+            <rect x="49" y="84" width="42" height="4" fill="#38bdf8"/>
+            <rect x="49" y="90" width="42" height="3" fill="#0284c7"/>
+            <!-- Lengan Sporty -->
+            <rect x="39" y="78" width="8" height="17" rx="4" fill="#ffe6d9"/>
+            <rect x="93" y="78" width="8" height="17" rx="4" fill="#ffe6d9"/>
+            <!-- Bola Basket Mini -->
+            <circle cx="104" cy="96" r="10" fill="#f97316" stroke="#9a3412" stroke-width="1.6"/>
+            <path d="M95 96 L113 96 M104 87 L104 105" stroke="#9a3412" stroke-width="1.3"/>
+            <!-- Kepala Anime Chibi -->
+            <path d="M40 50 Q40 22 70 22 Q100 22 100 50 Q100 76 70 78 Q40 76 40 50 Z" fill="#ffe6d9"/>
+            <!-- Poni Rambut Anime Ceria -->
+            <path d="M38 52 Q40 18 70 18 Q100 18 102 52 Q92 33 83 45 Q75 30 70 44 Q65 30 57 45 Q48 33 38 52 Z" fill="url(#hairSapuro)"/>
+            <!-- Mata Anime Besar Berkilau -->
+            <ellipse cx="56" cy="54" rx="5.5" ry="7" fill="url(#eyeGradBlue)"/>
+            <ellipse cx="84" cy="54" rx="5.5" ry="7" fill="url(#eyeGradBlue)"/>
+            <circle cx="54" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="82" cy="51" r="2.2" fill="#ffffff"/>
+            <circle cx="58" cy="57" r="1.1" fill="#ffffff"/>
+            <circle cx="86" cy="57" r="1.1" fill="#ffffff"/>
+            <!-- Alis & Pipi Merona -->
+            <path d="M51 43 Q56 41 61 43" fill="none" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M79 43 Q84 41 89 43" fill="none" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/>
+            <ellipse cx="48" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <ellipse cx="92" cy="62" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.75"/>
+            <!-- Mulut Ceria Anime -->
+            <path d="M65 63 Q70 69 75 63 Z" fill="#fb7185" stroke="#e11d48" stroke-width="1.4"/>
+            <!-- KACAMATA KOTAK BERWARNA PUTIH -->
+            <rect x="46" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <rect x="74" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,0.28)" stroke="#ffffff" stroke-width="3"/>
+            <line x1="66" y1="53" x2="74" y2="53" stroke="#ffffff" stroke-width="3"/>
+          </svg>
+        `;
+      }
+    }
+
+    // Kartu pemilihan simpel: hanya Nama Karakter & Skill Spesial
+    function renderCharacterCards() {
+      const container = document.getElementById("characterCardsContainer");
+      container.innerHTML = "";
+
+      Object.values(CHARACTERS).forEach(char => {
+        const isP1 = selectedP1 === char.id;
+        const isCpu = selectedCpu === char.id;
+
+        const card = document.createElement("div");
+        card.className = `char-card rounded-3xl p-3.5 border-4 bg-white flex flex-col justify-between ${
+          isP1 ? "selected-p1" : isCpu ? "selected-cpu" : "border-slate-100"
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <!-- Status Pilihan Singkat -->
+            <div class="flex justify-between items-center mb-1 min-h-[22px]">
+              ${isP1 ? '<span class="bg-pink-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">💖 P1</span>' : '<span></span>'}
+              ${isCpu ? '<span class="bg-blue-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">🤖 BOT</span>' : '<span></span>'}
+            </div>
+
+            <!-- Ilustrasi Anime Chibi -->
+            <div class="bg-gradient-to-b from-slate-50 to-pink-50/60 rounded-2xl py-2 mb-2.5 border border-slate-100">
+              ${getCharacterCardSVG(char.id)}
+            </div>
+
+            <!-- Nama Karakter -->
+            <h3 class="font-display font-bold text-xl text-center text-slate-800 mb-2">${char.name}</h3>
+
+            <!-- Skill Spesial Saja -->
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5 mb-3 text-center">
+              <div class="text-xs font-extrabold text-amber-700">✨ ${char.specialName}</div>
+              <p class="text-[11px] text-amber-900/85 mt-1 leading-snug">${char.specialDesc}</p>
+            </div>
+          </div>
+
+          <!-- Tombol Pilih P1 & Bot -->
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="selectFighter('p1', '${char.id}')" class="btn-kawaii py-2 rounded-xl font-bold text-xs cursor-pointer ${
+              isP1
+                ? "bg-pink-500 text-white border-2 border-pink-600"
+                : "bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-200"
+            }">
+              ${isP1 ? "✓ P1" : "Pilih P1"}
+            </button>
+            <button onclick="selectFighter('cpu', '${char.id}')" class="btn-kawaii py-2 rounded-xl font-bold text-xs cursor-pointer ${
+              isCpu
+                ? "bg-blue-500 text-white border-2 border-blue-600"
+                : "bg-blue-100 hover:bg-blue-200 text-blue-700 border-2 border-blue-200"
+            }">
+              ${isCpu ? "✓ Bot" : "Pilih Bot"}
+            </button>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+
+      document.getElementById("selectedP1Label").textContent = CHARACTERS[selectedP1].name;
+      document.getElementById("selectedCpuLabel").textContent = CHARACTERS[selectedCpu].name;
+    }
+
+    window.selectFighter = function(who, charId) {
+      sound.playNyaNya(charId === 'sapura' ? 0 : charId === 'sapuri' ? 1 : 2);
+      if (who === "p1") {
+        selectedP1 = charId;
+      } else {
+        selectedCpu = charId;
+      }
+      renderCharacterCards();
+    };
+
+    // =========================================================================
+    // 4. ENGINE GAME ARENA (CANVAS 2D CHIBI FIGHTING)
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Dimensi logis arena agar konsisten di semua ukuran layar
+    const ARENA_W = 900;
+    const ARENA_H = 440;
+    const GROUND_Y = 375;
+    const GRAVITY = 0.65;
+
+    let gameLoopId = null;
+    let gameActive = false;
+    let matchTimer = 99;
+    let lastTimestamp = 0;
+    let timerAccumulator = 0;
+
+    // Input state
+    const keys = {
+      left: false,
+      right: false,
+      jump: false
+    };
+
+    // Entitas Aktif dalam Pertarungan
+    let player1 = null;
+    let botCpu = null;
+    let projectiles = []; // Gelombang suara Sapura & Bola basket Sapuro
+    let floatingTexts = []; // Efek tulisan imut ("NYA~!", "-30!", "50% HP!", dll)
+    let particles = []; // Efek bintang/hati saat memukul
+    let clouds = [
+      { x: 100, y: 65, scale: 1.0, speed: 0.25 },
+      { x: 420, y: 45, scale: 0.8, speed: 0.18 },
+      { x: 730, y: 80, scale: 1.1, speed: 0.3 }
+    ];
+
+    class ChibiFighter {
+      constructor(charId, x, facing, isBot = false) {
+        const cfg = CHARACTERS[charId];
+        this.charId = charId;
+        this.name = cfg.name;
+        this.isBot = isBot;
+
+        // Posisi & Fisika
+        this.x = x;
+        this.y = GROUND_Y;
+        this.vx = 0;
+        this.vy = 0;
+        this.facing = facing; // 1 = kanan, -1 = kiri
+        this.onGround = true;
+
+        // Statistik Tempur
+        this.maxHp = 100;
+        this.hp = 100;
+        this.sp = 0; // Mulai dari 0%, butuh 5x serangan (masing-masing +20%) untuk penuh
+        this.baseAttack = cfg.baseAttack;
+        this.speed = cfg.speed;
+        this.jumpForce = cfg.jumpForce;
+
+        // Timer & Status Aksi
+        this.attackCooldown = 0;
+        this.attackAnimTimer = 0;
+        this.hasDealtHitThisSwing = false;
+        this.hurtTimer = 0;
+        this.shoutTimer = 0;
+        this.giantTimer = 0; // Khusus Sapuri: membesar 7 detik (420 frame pada 60fps)
+        this.walkCycle = 0;
+
+        // AI Bot state
+        this.aiDecisionTimer = 0;
+        this.aiAction = "idle";
+      }
+
+      getScale() {
+        return (this.charId === "sapuri" && this.giantTimer > 0) ? 1.55 : 1.0;
+      }
+
+      getHitbox() {
+        const s = this.getScale();
+        const w = 48 * s;
+        const h = 88 * s;
+        return {
+          x: this.x - w / 2,
+          y: this.y - h,
+          w: w,
+          h: h
+        };
+      }
+
+      jump() {
+        if (this.onGround) {
+          this.vy = this.jumpForce;
+          this.onGround = false;
+          sound.playJump();
+          spawnParticles(this.x, this.y, "#ffffff", 5);
+        }
+      }
+
+      basicAttack(opponent) {
+        if (this.attackCooldown > 0) return;
+        this.attackCooldown = 26;
+        this.attackAnimTimer = 14;
+        this.hasDealtHitThisSwing = false;
+        sound.playHit();
+      }
+
+      useSpecial(opponent) {
+        if (this.sp < 100) {
+          if (!this.isBot) {
+            const hitsLeft = Math.ceil((100 - this.sp) / 20);
+            spawnFloatingText(this.x, this.y - 95, `Butuh ${hitsLeft}x serang lagi!`, "#f59e0b");
+          }
+          return;
+        }
+
+        // Reset SP Gauge ke 0 setelah skill digunakan
+        this.sp = 0;
+        sound.playSpecial(this.charId);
+
+        if (this.charId === "sapura") {
+          // SAPURA: Berteriak & mengeluarkan gelombang suara (3x damage = 30)
+          this.shoutTimer = 35;
+          const dmg = this.baseAttack * 3;
+          projectiles.push({
+            type: "soundwave",
+            owner: this,
+            x: this.x + this.facing * 35,
+            y: this.y - 52,
+            vx: this.facing * 9.5,
+            vy: 0,
+            radius: 26,
+            damage: dmg,
+            life: 75,
+            hasHit: false
+          });
+          spawnFloatingText(this.x, this.y - 105, "NYA~ TERIAKAN 3X!", "#ec4899");
+        } else if (this.charId === "sapuri") {
+          // SAPURI: Menjadi raksasa selama 7 detik (420 frame @ 60fps), setiap serangan 2x damage
+          this.giantTimer = 7 * 60;
+          spawnParticles(this.x, this.y - 50, "#c084fc", 18);
+          spawnFloatingText(this.x, this.y - 125, "MODE RAKSASA 2X DMG! (7s)", "#8b5cf6");
+        } else if (this.charId === "sapuro") {
+          // SAPURO: Melempar bola basket memantul selama 10 detik (600 frame @ 60fps), kena = 50% HP lawan
+          projectiles.push({
+            type: "basketball",
+            owner: this,
+            x: this.x + this.facing * 32,
+            y: this.y - 55,
+            vx: this.facing * 7.2,
+            vy: -7.5,
+            radius: 17,
+            life: 10 * 60,
+            hitCooldown: 0,
+            rotation: 0
+          });
+          spawnFloatingText(this.x, this.y - 105, "BOLA PANTUL 50% HP! (10s)", "#0284c7");
+        }
+      }
+
+      takeDamage(amount, knockbackDir = 0) {
+        this.hp = Math.max(0, this.hp - amount);
+        this.hurtTimer = 14;
+        this.vx = knockbackDir * 5.5;
+        this.vy = -3.5;
+        this.onGround = false;
+
+        spawnParticles(this.x, this.y - 45, "#fb7185", 10);
+        spawnFloatingText(this.x, this.y - 90, `-${Math.round(amount)}!`, "#e11d48");
+
+        if (Math.random() < 0.45) {
+          sound.playNyaNya(Math.floor(Math.random() * 3));
+        }
+      }
+
+      update(opponent) {
+        // Update timers
+        if (this.attackCooldown > 0) this.attackCooldown--;
+        if (this.attackAnimTimer > 0) this.attackAnimTimer--;
+        if (this.hurtTimer > 0) this.hurtTimer--;
+        if (this.shoutTimer > 0) this.shoutTimer--;
+        if (this.giantTimer > 0) this.giantTimer--;
+
+        // Kontrol Player 1 vs AI Bot
+        if (!this.isBot) {
+          if (this.hurtTimer <= 4) {
+            if (keys.left) {
+              this.vx = -this.speed;
+              this.facing = -1;
+            } else if (keys.right) {
+              this.vx = this.speed;
+              this.facing = 1;
+            } else {
+              this.vx *= 0.72;
+            }
+            if (keys.jump) {
+              this.jump();
+            }
+          }
+        } else {
+          this.updateBotAI(opponent);
+        }
+
+        // Fisika Gravitasi & Gerakan
+        this.vy += GRAVITY;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Batas Lantai
+        if (this.y >= GROUND_Y) {
+          this.y = GROUND_Y;
+          this.vy = 0;
+          this.onGround = true;
+        }
+
+        // Batas Kiri & Kanan Arena
+        const margin = 42 * this.getScale();
+        if (this.x < margin) this.x = margin;
+        if (this.x > ARENA_W - margin) this.x = ARENA_W - margin;
+
+        // Animasi langkah kaki
+        if (Math.abs(this.vx) > 0.6 && this.onGround) {
+          this.walkCycle += 0.25;
+        } else {
+          this.walkCycle = 0;
+        }
+
+        // Deteksi Serangan Biasa Mengenai Lawan
+        if (this.attackAnimTimer > 4 && !this.hasDealtHitThisSwing) {
+          const s = this.getScale();
+          const reach = 52 * s;
+          const attackBox = {
+            x: this.facing === 1 ? this.x : this.x - reach - 15 * s,
+            y: this.y - 72 * s,
+            w: reach + 15 * s,
+            h: 52 * s
+          };
+          const oppBox = opponent.getHitbox();
+
+          if (rectIntersect(attackBox, oppBox)) {
+            this.hasDealtHitThisSwing = true;
+            // Jika Sapuri dalam mode besar (giantTimer > 0), damage jadi 2x lipat!
+            const multiplier = (this.charId === "sapuri" && this.giantTimer > 0) ? 2 : 1;
+            const dmg = this.baseAttack * multiplier;
+
+            opponent.takeDamage(dmg, this.facing);
+            // Tambah +20% SP per serangan berhasil (5x serang = 100% siap spesial)
+            this.sp = Math.min(100, this.sp + 20);
+          }
+        }
+      }
+
+      updateBotAI(opponent) {
+        const diff = document.getElementById("botDifficulty").value;
+        const dx = opponent.x - this.x;
+        const dist = Math.abs(dx);
+
+        // Menghadap ke arah lawan
+        if (this.hurtTimer <= 0 && dist > 15) {
+          this.facing = dx > 0 ? 1 : -1;
+        }
+
+        // Gunakan spesial otomatis saat gauge penuh (100%)
+        if (this.sp >= 100 && this.hurtTimer <= 0) {
+          if (this.charId !== "sapura" || dist < 420) {
+            this.useSpecial(opponent);
+            return;
+          }
+        }
+
+        this.aiDecisionTimer--;
+        if (this.aiDecisionTimer <= 0) {
+          this.aiDecisionTimer = diff === "hard" ? 10 : diff === "normal" ? 18 : 28;
+          const rand = Math.random();
+
+          if (dist > 78 * this.getScale()) {
+            this.aiAction = "chase";
+          } else if (dist < 42 && rand < 0.25) {
+            this.aiAction = "retreat";
+          } else {
+            this.aiAction = "attack";
+          }
+
+          // Lompat sesekali atau menghindari bola pantul
+          const incomingBall = projectiles.find(p => p.owner !== this && Math.abs(p.x - this.x) < 110);
+          if ((incomingBall || rand < 0.16) && this.onGround) {
+            this.jump();
+          }
+        }
+
+        if (this.hurtTimer <= 4) {
+          const moveSpeed = this.speed * (diff === "easy" ? 0.68 : diff === "normal" ? 0.88 : 1.0);
+          if (this.aiAction === "chase") {
+            this.vx = this.facing * moveSpeed;
+          } else if (this.aiAction === "retreat") {
+            this.vx = -this.facing * moveSpeed * 0.8;
+          } else {
+            this.vx *= 0.7;
+            if (dist <= 85 * this.getScale() && this.attackCooldown <= 0) {
+              if (diff !== "easy" || Math.random() < 0.55) {
+                this.basicAttack(opponent);
+              }
+            }
+          }
+        }
+      }
+
+      draw(ctx) {
+        ctx.save();
+        const scale = this.getScale();
+        ctx.translate(this.x, this.y);
+
+        // Bayangan di lantai
+        ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 26 * scale, 7 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Aura ungu jika Sapuri sedang dalam Mode Raksasa (7 detik)
+        if (this.charId === "sapuri" && this.giantTimer > 0) {
+          ctx.strokeStyle = "rgba(168, 85, 247, 0.55)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, -48 * scale, 48 * scale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Indikator P1 / BOT di atas kepala
+        ctx.font = "bold 12px Fredoka, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.isBot ? "#2563eb" : "#db2777";
+        ctx.fillText(this.isBot ? `BOT • ${this.name}` : `P1 • ${this.name}`, 0, -104 * scale);
+
+        // Terapkan skala ukuran & arah hadap karakter
+        ctx.scale(this.facing * scale, scale);
+
+        // Efek kedip merah saat terkena serangan
+        if (this.hurtTimer > 0 && Math.floor(this.hurtTimer / 2) % 2 === 0) {
+          ctx.filter = "brightness(1.3) sepia(0.5) hue-rotate(-30deg)";
+        }
+
+        const bobY = this.onGround ? Math.abs(Math.sin(this.walkCycle)) * -3 : -4;
+        ctx.translate(0, bobY);
+
+        if (this.charId === "sapura") {
+          this.drawSapura(ctx);
+        } else if (this.charId === "sapuri") {
+          this.drawSapuri(ctx);
+        } else {
+          this.drawSapuro(ctx);
+        }
+
+        // Efek cakar imut saat menyerang
+        if (this.attackAnimTimer > 0) {
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(34, -46, 22, -0.7, 0.7);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(41, -46, 17, -0.5, 0.5);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      drawChibiHeadAndWhiteGlasses(ctx, hairColor, eyeColor, ribbonColor = null) {
+        // Kepala Anime Chibi
+        ctx.fillStyle = "#ffe6d9";
+        ctx.beginPath();
+        ctx.arc(0, -64, 23, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Poni Rambut Anime
+        ctx.fillStyle = hairColor;
+        ctx.beginPath();
+        ctx.arc(0, -67, 24, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.lineTo(20, -56);
+        ctx.lineTo(11, -66);
+        ctx.lineTo(3, -55);
+        ctx.lineTo(-5, -66);
+        ctx.lineTo(-14, -56);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pita Hiasan (jika ada)
+        if (ribbonColor) {
+          ctx.fillStyle = ribbonColor;
+          ctx.beginPath();
+          ctx.arc(-15, -80, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Mata Anime Besar
+        ctx.fillStyle = eyeColor;
+        ctx.beginPath();
+        ctx.ellipse(-7, -61, 4, 5.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(9, -61, 4, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kilau Putih Mata Anime
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-8.5, -63, 1.8, 0, Math.PI * 2);
+        ctx.arc(7.5, -63, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pipi Merona
+        ctx.fillStyle = "rgba(253, 164, 175, 0.8)";
+        ctx.beginPath();
+        ctx.ellipse(-13, -54, 3.8, 2, 0, 0, Math.PI * 2);
+        ctx.ellipse(15, -54, 3.8, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mulut (Terbuka lebar saat Sapura berteriak!)
+        if (this.charId === "sapura" && this.shoutTimer > 0) {
+          ctx.fillStyle = "#fb7185";
+          ctx.beginPath();
+          ctx.arc(2, -51, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = "#e11d48";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(2, -53, 3.5, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.stroke();
+        }
+
+        // KACAMATA KOTAK BERWARNA PUTIH (Wajib untuk ketiga karakter)
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.8;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+        // Lensa Kiri
+        ctx.beginPath();
+        ctx.roundRect(-15, -68, 14, 12, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        // Lensa Kanan
+        ctx.beginPath();
+        ctx.roundRect(3, -68, 14, 12, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        // Jembatan Kacamata
+        ctx.beginPath();
+        ctx.moveTo(-1, -62);
+        ctx.lineTo(3, -62);
+        ctx.stroke();
+      }
+
+      drawSapura(ctx) {
+        const legSwing = Math.sin(this.walkCycle) * 4;
+        // Rambut panjang belakang
+        ctx.fillStyle = "#4a2c2a";
+        ctx.beginPath();
+        ctx.roundRect(-24, -74, 42, 56, 16);
+        ctx.fill();
+
+        // Sepatu kecil di bawah rok panjang
+        ctx.fillStyle = "#f472b6";
+        ctx.beginPath();
+        ctx.ellipse(-7 + legSwing, -3, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(8 - legSwing, -3, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rok Panjang Bermotif
+        ctx.fillStyle = "#fff1f2";
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-15, -28);
+        ctx.lineTo(15, -28);
+        ctx.lineTo(22, -4);
+        ctx.lineTo(-22, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Motif polkadot lucu di rok
+        ctx.fillStyle = "#f472b6";
+        ctx.beginPath();
+        ctx.arc(-8, -14, 2.5, 0, Math.PI * 2);
+        ctx.arc(8, -12, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, -20, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pajama Putih Atasan
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-15, -45, 30, 19, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Lengan Pajama (maju saat menyerang)
+        const punchX = this.attackAnimTimer > 0 ? 18 : 6;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(punchX - 4, -42, 14, 8, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        this.drawChibiHeadAndWhiteGlasses(ctx, "#4a2c2a", "#db2777", "#ec4899");
+      }
+
+      drawSapuri(ctx) {
+        const legSwing = Math.sin(this.walkCycle) * 5;
+        // Twin-tail pendek belakang
+        ctx.fillStyle = "#1e1b4b";
+        ctx.beginPath();
+        ctx.ellipse(-22, -62, 7, 13, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kaki chibi
+        ctx.fillStyle = "#ffe6d9";
+        ctx.beginPath();
+        ctx.roundRect(-10 + legSwing, -18, 7, 18, 3.5);
+        ctx.roundRect(4 - legSwing, -18, 7, 18, 3.5);
+        ctx.fill();
+
+        // Pajama & Rok Pendek Hitam Sleeveless Bermotif
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#8b5cf6";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -45);
+        ctx.lineTo(14, -45);
+        ctx.lineTo(19, -16);
+        ctx.lineTo(-19, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Motif Bintang & Bulan di Rok Hitam
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(-6, -26, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#c084fc";
+        ctx.beginPath();
+        ctx.arc(7, -23, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lengan Sleeveless
+        const punchX = this.attackAnimTimer > 0 ? 18 : 6;
+        ctx.fillStyle = "#ffe6d9";
+        ctx.beginPath();
+        ctx.roundRect(punchX - 3, -42, 13, 7, 3.5);
+        ctx.fill();
+
+        this.drawChibiHeadAndWhiteGlasses(ctx, "#1e1b4b", "#7c3aed", "#a855f7");
+      }
+
+      drawSapuro(ctx) {
+        const legSwing = Math.sin(this.walkCycle) * 5;
+        // Ponytail belakang
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.ellipse(-23, -68, 10, 7, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kaki chibi
+        ctx.fillStyle = "#ffe6d9";
+        ctx.beginPath();
+        ctx.roundRect(-10 + legSwing, -18, 7, 18, 3.5);
+        ctx.roundRect(4 - legSwing, -18, 7, 18, 3.5);
+        ctx.fill();
+
+        // Celana Pendek Biru
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.roundRect(-14, -29, 28, 13, 4);
+        ctx.fill();
+
+        // T-Shirt Sport Pendek Putih Strip Biru
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-15, -45, 30, 17, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Strip Biru pada Kaos Sport
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-14, -38, 28, 3.5);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(-14, -33, 28, 2.5);
+
+        // Lengan Sporty
+        const punchX = this.attackAnimTimer > 0 ? 18 : 6;
+        ctx.fillStyle = "#ffe6d9";
+        ctx.beginPath();
+        ctx.roundRect(punchX - 3, -42, 13, 7, 3.5);
+        ctx.fill();
+
+        this.drawChibiHeadAndWhiteGlasses(ctx, "#d97706", "#0284c7", null);
+      }
+    }
+
+    // =========================================================================
+    // 5. PROYEKTIL SPESIAL (GELOMBANG SUARA SAPURA & BOLA BASKET SAPURO)
+    // =========================================================================
+    function updateProjectiles() {
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life--;
+
+        if (p.type === "soundwave") {
+          p.x += p.vx;
+          p.radius += 0.35;
+
+          const target = p.owner === player1 ? botCpu : player1;
+          const tBox = target.getHitbox();
+          if (!p.hasHit && circleRectIntersect(p.x, p.y, p.radius, tBox)) {
+            p.hasHit = true;
+            target.takeDamage(p.damage, p.vx > 0 ? 1 : -1);
+            spawnFloatingText(target.x, target.y - 110, "GELOMBANG 3X! -30!", "#db2777");
+            projectiles.splice(i, 1);
+            continue;
+          }
+
+          if (p.life <= 0 || p.x < -50 || p.x > ARENA_W + 50) {
+            projectiles.splice(i, 1);
+          }
+        } else if (p.type === "basketball") {
+          if (p.hitCooldown > 0) p.hitCooldown--;
+          p.vy += 0.42; // Gravitasi pantulan bola
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rotation += p.vx * 0.06;
+
+          // Pantul di lantai
+          if (p.y + p.radius >= GROUND_Y) {
+            p.y = GROUND_Y - p.radius;
+            p.vy = -Math.max(9.5, Math.abs(p.vy) * 0.92);
+            sound.playBounce();
+            spawnParticles(p.x, GROUND_Y, "#fb923c", 4);
+          }
+
+          // Pantul di dinding kiri & kanan arena
+          if (p.x - p.radius <= 12) {
+            p.x = 12 + p.radius;
+            p.vx = Math.abs(p.vx);
+            sound.playBounce();
+          } else if (p.x + p.radius >= ARENA_W - 12) {
+            p.x = ARENA_W - 12 - p.radius;
+            p.vx = -Math.abs(p.vx);
+            sound.playBounce();
+          }
+
+          // Cek kena lawan -> damage 50% dari HP lawan saat ini (atau max HP)
+          const target = p.owner === player1 ? botCpu : player1;
+          const tBox = target.getHitbox();
+          if (p.hitCooldown <= 0 && circleRectIntersect(p.x, p.y, p.radius, tBox)) {
+            p.hitCooldown = 55; // Cooldown singkat agar tidak langsung 1-frame multi-hit beruntun
+            const dmg = Math.max(5, Math.ceil(target.hp * 0.5));
+            target.takeDamage(dmg, p.vx > 0 ? 1 : -1);
+            spawnFloatingText(target.x, target.y - 115, `KENA BOLA! -50% HP (-${dmg})!`, "#ea580c");
+            // Bola memantul berbalik arah setelah mengenai lawan
+            p.vx = -p.vx;
+            p.vy = -8.5;
+          }
+
+          if (p.life <= 0) {
+            spawnParticles(p.x, p.y, "#f97316", 12);
+            projectiles.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    function drawProjectiles(ctx) {
+      projectiles.forEach(p => {
+        ctx.save();
+        if (p.type === "soundwave") {
+          const dir = p.vx > 0 ? 1 : -1;
+          ctx.translate(p.x, p.y);
+          ctx.scale(dir, 1);
+
+          for (let ring = 0; ring < 3; ring++) {
+            ctx.strokeStyle = ring === 0 ? "#ec4899" : ring === 1 ? "#f472b6" : "#fbcfe8";
+            ctx.lineWidth = 4 - ring;
+            ctx.beginPath();
+            ctx.arc(-ring * 10, 0, p.radius - ring * 4, -0.85, 0.85);
+            ctx.stroke();
+          }
+        } else if (p.type === "basketball") {
+          ctx.translate(p.x, p.y);
+
+          // Sisa waktu bola basket (detik) di atas bola
+          const secsLeft = Math.ceil(p.life / 60);
+          ctx.font = "bold 11px Fredoka, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ea580c";
+          ctx.fillText(`${secsLeft}s`, 0, -p.radius - 6);
+
+          ctx.rotate(p.rotation);
+          // Bola Basket Oranye
+          ctx.fillStyle = "#f97316";
+          ctx.strokeStyle = "#7c2d12";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Garis-garis khas bola basket
+          ctx.beginPath();
+          ctx.moveTo(-p.radius, 0);
+          ctx.lineTo(p.radius, 0);
+          ctx.moveTo(0, -p.radius);
+          ctx.lineTo(0, p.radius);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
+    // =========================================================================
+    // 6. EFEK PARTIKEL, TEKS MELAYANG & LATAR ARENA IMUT
+    // =========================================================================
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 1.5 + Math.random() * 3.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 3 + Math.random() * 3,
+          color,
+          life: 25 + Math.random() * 15
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 55
+      });
+    }
+
+    function updateAndDrawEffects(ctx) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.12;
+        pt.life--;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / 35);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.9;
+        ft.life--;
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life / 20);
+        ctx.font = "bold 16px Fredoka, sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    function drawArenaBackground(ctx) {
+      // Langit pastel lembut
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, "#e0f2fe");
+      skyGrad.addColorStop(0.6, "#fae8ff");
+      skyGrad.addColorStop(1, "#ffe4e6");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, ARENA_W, GROUND_Y);
+
+      // Awan imut bergerak perlahan
+      clouds.forEach(c => {
+        c.x += c.speed;
+        if (c.x > ARENA_W + 80) c.x = -80;
+
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.arc(20, -4, 26, 0, Math.PI * 2);
+        ctx.arc(42, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Bukit pastel di kejauhan
+      ctx.fillStyle = "#fbcfe8";
+      ctx.beginPath();
+      ctx.arc(180, GROUND_Y + 30, 170, Math.PI, 0);
+      ctx.arc(680, GROUND_Y + 40, 210, Math.PI, 0);
+      ctx.fill();
+
+      // Lantai arena rumput pastel & garis pembatas
+      ctx.fillStyle = "#86efac";
+      ctx.fillRect(0, GROUND_Y, ARENA_W, ARENA_H - GROUND_Y);
+
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(0, GROUND_Y, ARENA_W, 10);
+
+      // Bunga-bunga mini hiasan di lantai
+      for (let fx = 55; fx < ARENA_W; fx += 135) {
+        ctx.fillStyle = "#f472b6";
+        ctx.beginPath();
+        ctx.arc(fx, GROUND_Y + 26, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(fx, GROUND_Y + 26, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function rectIntersect(r1, r2) {
+      return !(
+        r2.x > r1.x + r1.w ||
+        r2.x + r2.w < r1.x ||
+        r2.y > r1.y + r1.h ||
+        r2.y + r2.h < r1.y
+      );
+    }
+
+    function circleRectIntersect(cx, cy, radius, rect) {
+      const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return (dx * dx + dy * dy) <= (radius * radius);
+    }
+
+    // =========================================================================
+    // 7. HUD UPDATE & LOOP UTAMA PERTARUNGAN
+    // =========================================================================
+    function updateHUD() {
+      // Player 1 HUD
+      document.getElementById("hudP1HpText").textContent = `${player1.hp}/${player1.maxHp}`;
+      document.getElementById("hudP1HpBar").style.width = `${(player1.hp / player1.maxHp) * 100}%`;
+      document.getElementById("hudP1SpBar").style.width = `${player1.sp}%`;
+      const p1SpEl = document.getElementById("hudP1SpStatus");
+      const p1Hits = Math.floor(player1.sp / 20);
+      if (player1.sp >= 100) {
+        p1SpEl.textContent = "SIAP! ✨";
+        p1SpEl.className = "text-[10px] font-extrabold text-amber-600 animate-pulse";
+      } else {
+        p1SpEl.textContent = `${p1Hits}/5`;
+        p1SpEl.className = "text-[10px] font-bold text-slate-400";
+      }
+
+      // Bot CPU HUD
+      document.getElementById("hudCpuHpText").textContent = `${botCpu.hp}/${botCpu.maxHp}`;
+      document.getElementById("hudCpuHpBar").style.width = `${(botCpu.hp / botCpu.maxHp) * 100}%`;
+      document.getElementById("hudCpuSpBar").style.width = `${botCpu.sp}%`;
+      const cpuSpEl = document.getElementById("hudCpuSpStatus");
+      const cpuHits = Math.floor(botCpu.sp / 20);
+      if (botCpu.sp >= 100) {
+        cpuSpEl.textContent = "SIAP! ✨";
+        cpuSpEl.className = "text-[10px] font-extrabold text-amber-600 animate-pulse";
+      } else {
+        cpuSpEl.textContent = `${cpuHits}/5`;
+        cpuSpEl.className = "text-[10px] font-bold text-slate-400";
+      }
+
+      // Timer
+      document.getElementById("hudTimer").textContent = matchTimer;
+    }
+
+    function checkMatchEnd() {
+      if (player1.hp <= 0 || botCpu.hp <= 0 || matchTimer <= 0) {
+        gameActive = false;
+        const overlay = document.getElementById("gameOverOverlay");
+        const titleEl = document.getElementById("winnerTitle");
+        const subEl = document.getElementById("winnerSubtitle");
+        const emojiEl = document.getElementById("winnerEmoji");
+
+        overlay.classList.remove("hidden");
+        sound.playNyaNya(0);
+
+        if (player1.hp > botCpu.hp) {
+          emojiEl.textContent = "👑";
+          titleEl.textContent = `${player1.name.toUpperCase()} MENANG!`;
+          titleEl.className = "font-display font-bold text-2xl sm:text-3xl text-pink-600 mb-1";
+          subEl.textContent = `Nya~ nya! ${player1.name} berhasil mengalahkan ${botCpu.name}!`;
+        } else if (botCpu.hp > player1.hp) {
+          emojiEl.textContent = "🎀";
+          titleEl.textContent = `${botCpu.name.toUpperCase()} (BOT) MENANG!`;
+          titleEl.className = "font-display font-bold text-2xl sm:text-3xl text-blue-600 mb-1";
+          subEl.textContent = `Nya~ jangan menyerah! Ayo coba bergelut lagi!`;
+        } else {
+          emojiEl.textContent = "🤝";
+          titleEl.textContent = "SERI (DRAW)!";
+          titleEl.className = "font-display font-bold text-2xl sm:text-3xl text-purple-600 mb-1";
+          subEl.textContent = "Kedua gadis chibi berkacamata putih sama kuatnya!";
+        }
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = timestamp - lastTimestamp;
+      lastTimestamp = timestamp;
+
+      // Sesuaikan ukuran resolusi internal canvas
+      if (canvas.width !== ARENA_W || canvas.height !== ARENA_H) {
+        canvas.width = ARENA_W;
+        canvas.height = ARENA_H;
+      }
+
+      ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+      drawArenaBackground(ctx);
+
+      if (gameActive) {
+        // Hitung mundur timer setiap 1 detik
+        timerAccumulator += dt;
+        if (timerAccumulator >= 1000) {
+          timerAccumulator -= 1000;
+          matchTimer = Math.max(0, matchTimer - 1);
+        }
+
+        player1.update(botCpu);
+        botCpu.update(player1);
+        updateProjectiles();
+        updateHUD();
+        checkMatchEnd();
+      }
+
+      // Gambar karakter & efek
+      if (player1 && botCpu) {
+        player1.draw(ctx);
+        botCpu.draw(ctx);
+      }
+      drawProjectiles(ctx);
+      updateAndDrawEffects(ctx);
+
+      gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function startMatch() {
+      document.getElementById("selectScreen").classList.add("hidden");
+      document.getElementById("battleScreen").classList.remove("hidden");
+      document.getElementById("btnBackMenu").classList.remove("hidden");
+      document.getElementById("gameOverOverlay").classList.add("hidden");
+
+      // Inisialisasi karakter P1 dan Bot
+      player1 = new ChibiFighter(selectedP1, 220, 1, false);
+      botCpu = new ChibiFighter(selectedCpu, 680, -1, true);
+
+      projectiles = [];
+      floatingTexts = [];
+      particles = [];
+      matchTimer = 99;
+      timerAccumulator = 0;
+      lastTimestamp = 0;
+      gameActive = true;
+
+      // Update nama & petunjuk jurus spesial di HUD
+      document.getElementById("hudP1Name").textContent = player1.name;
+      document.getElementById("hudCpuName").textContent = botCpu.name;
+      document.getElementById("p1SpecialHint").textContent = `${CHARACTERS[selectedP1].specialName}`;
+
+      updateHUD();
+      sound.playNyaNya(0);
+
+      if (!gameLoopId) {
+        gameLoopId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function returnToCharacterSelect() {
+      gameActive = false;
+      document.getElementById("battleScreen").classList.add("hidden");
+      document.getElementById("btnBackMenu").classList.add("hidden");
+      document.getElementById("selectScreen").classList.remove("hidden");
+      renderCharacterCards();
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS (KEYBOARD, SENTUH LAYAR, & TOMBOL MENU)
+    // =========================================================================
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "a" || e.key === "ArrowLeft") keys.left = true;
+      if (k === "d" || e.key === "ArrowRight") keys.right = true;
+      if (k === "w" || e.key === "ArrowUp" || e.key === " ") keys.jump = true;
+
+      if (gameActive && player1) {
+        if (k === "j" || k === "z") player1.basicAttack(botCpu);
+        if (k === "k" || k === "x") player1.useSpecial(botCpu);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "a" || e.key === "ArrowLeft") keys.left = false;
+      if (k === "d" || e.key === "ArrowRight") keys.right = false;
+      if (k === "w" || e.key === "ArrowUp" || e.key === " ") keys.jump = false;
+    });
+
+    // Helper tombol sentuh & klik mouse pada kontrol bawah
+    function bindHoldButton(btnId, keyName) {
+      const btn = document.getElementById(btnId);
+      const start = (e) => {
+        e.preventDefault();
+        keys[keyName] = true;
+      };
+      const end = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+      };
+      btn.addEventListener("mousedown", start);
+      btn.addEventListener("mouseup", end);
+      btn.addEventListener("mouseleave", end);
+      btn.addEventListener("touchstart", start, { passive: false });
+      btn.addEventListener("touchend", end, { passive: false });
+    }
+
+    bindHoldButton("ctrlLeft", "left");
+    bindHoldButton("ctrlRight", "right");
+    bindHoldButton("ctrlJump", "jump");
+
+    const btnAttack = document.getElementById("ctrlAttack");
+    btnAttack.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      if (gameActive && player1) player1.basicAttack(botCpu);
+    });
+    btnAttack.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (gameActive && player1) player1.basicAttack(botCpu);
+    }, { passive: false });
+
+    const btnSpecial = document.getElementById("ctrlSpecial");
+    btnSpecial.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      if (gameActive && player1) player1.useSpecial(botCpu);
+    });
+    btnSpecial.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (gameActive && player1) player1.useSpecial(botCpu);
+    }, { passive: false });
+
+    // Tombol Navigasi & Suara
+    document.getElementById("btnStartGame").addEventListener("click", startMatch);
+    document.getElementById("btnRematch").addEventListener("click", startMatch);
+    document.getElementById("btnBackMenu").addEventListener("click", returnToCharacterSelect);
+    document.getElementById("btnChangeCharOverlay").addEventListener("click", returnToCharacterSelect);
+
+    document.getElementById("btnTestNya").addEventListener("click", () => {
+      sound.playNyaNya(Math.floor(Math.random() * 3));
+    });
+
+    document.getElementById("btnMute").addEventListener("click", (e) => {
+      sound.muted = !sound.muted;
+      e.currentTarget.textContent = sound.muted ? "🔇" : "🔊";
+    });
+
+    // Inisialisasi awal saat halaman dimuat
+    window.onload = function() {
+      renderCharacterCards();
+    };
+  </script>
+</body>
+</html>
